@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coursework — Academic Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===== Sidebar (desktop) / Bottom nav (mobile) ===== -->
+  <nav class="tabs" id="tabs">
+    <div class="tabs-brand" id="programmeBtn" title="Click to set your course/programme">
+      <span class="tabs-brand-mark">§</span>
+      <span class="tabs-brand-name" id="programmeName">Set your course</span>
+    </div>
+    <button class="tab active" data-view="overview">
+      <span class="tab-dot" style="--tab-color:#C79A3B"></span>
+      <span class="tab-label">Overview</span>
+    </button>
+    <button class="tab" data-view="timetable">
+      <span class="tab-dot" style="--tab-color:#4C7A63"></span>
+      <span class="tab-label">Timetable</span>
+    </button>
+    <button class="tab" data-view="units">
+      <span class="tab-dot" style="--tab-color:#3E6C9E"></span>
+      <span class="tab-label">Units &amp; Grades</span>
+    </button>
+    <button class="tab" data-view="assignments">
+      <span class="tab-dot" style="--tab-color:#A94438"></span>
+      <span class="tab-label">Assignments</span>
+    </button>
+    <button class="tab" data-view="attendance">
+      <span class="tab-dot" style="--tab-color:#7A5C9E"></span>
+      <span class="tab-label">Attendance</span>
+    </button>
+    <div class="tabs-foot">
+      <span id="termLabel">This term</span>
+    </div>
+  </nav>
+
+  <!-- ===== Main content ===== -->
+  <main class="content">
+
+    <!-- ---------- Overview ---------- -->
+    <section class="view active" id="view-overview">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow" id="todayDate">Today</p>
+          <h1>Overview</h1>
+        </div>
+      </header>
+
+      <div class="stat-row" id="statRow"></div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Today's lessons</h2>
+          </div>
+          <div id="todayClasses" class="today-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Due soon</h2>
+            <button class="link-btn" data-view-link="assignments">View all</button>
+          </div>
+          <div id="dueSoonList" class="due-list"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Unit standing</h2>
+          <button class="link-btn" data-view-link="units">View all</button>
+        </div>
+        <div id="standingList" class="standing-grid"></div>
+      </div>
+    </section>
+
+    <!-- ---------- Timetable ---------- -->
+    <section class="view" id="view-timetable">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Weekly schedule</p>
+          <h1>Timetable</h1>
+        </div>
+        <button class="btn-primary" id="addClassBtn">+ Add lesson</button>
+      </header>
+
+      <div class="planner">
+        <div class="planner-spiral" aria-hidden="true"></div>
+        <div class="planner-grid-wrap">
+          <div class="planner-grid" id="plannerGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- Units & Grades ---------- -->
+    <section class="view" id="view-units">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow" id="unitsEyebrow">Units on your course</p>
+          <h1>Units &amp; Grades</h1>
+        </div>
+        <button class="btn-primary" id="addUnitBtn">+ Add unit</button>
+      </header>
+
+      <div id="unitsList" class="courses-list"></div>
+    </section>
+
+    <!-- ---------- Assignments ---------- -->
+    <section class="view" id="view-assignments">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Tasks &amp; deadlines</p>
+          <h1>Assignments</h1>
+        </div>
+        <button class="btn-primary" id="addAssignmentBtn">+ Add assignment</button>
+      </header>
+
+      <div class="filter-row" id="assignmentFilters">
+        <button class="chip active" data-filter="pending">Pending</button>
+        <button class="chip" data-filter="done">Completed</button>
+        <button class="chip" data-filter="all">All</button>
+      </div>
+
+      <div id="assignmentsList" class="assignments-list"></div>
+    </section>
+
+    <!-- ---------- Attendance ---------- -->
+    <section class="view" id="view-attendance">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Presence record</p>
+          <h1>Attendance</h1>
+        </div>
+      </header>
+
+      <div id="attendanceList" class="attendance-list"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ===== Modal ===== -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">Add</h3>
+      <button class="modal-close" id="modalClose">&times;</button>
+    </div>
+    <form id="modalForm" class="modal-form"></form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
