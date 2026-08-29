@@ -55,6 +55,7 @@ function saveState() {
   } catch (e) {
     console.warn("Could not save data.", e);
   }
+  pushState(false);
 }
 
 function uid() {
@@ -926,5 +927,201 @@ function setTermLabel() {
   document.getElementById("termLabel").textContent = term;
 }
 
+
 setTermLabel();
+initSupabase();
 renderAll();
+
+// ==========================================================================
+// Cloud sync (optional) — Supabase
+//
+// Two devices that enter the SAME sync code point at the same database
+// row. Whichever device saves last wins for anything they both touch,
+// but since it's just one person on two devices that's rarely an issue.
+// ==========================================================================
+
+const SYNC_CODE_KEY = "coursework_sync_code";
+let syncCode = localStorage.getItem(SYNC_CODE_KEY) || null;
+let sb = null;
+let syncEnabled = false;
+let syncChannel = null;
+let lastPushedPayload = null;
+let pushTimer = null;
+
+function initSupabase() {
+  if (typeof SUPABASE_URL === "undefined" || !SUPABASE_URL || !SUPABASE_KEY) {
+    setSyncStatus("unavailable", "Sync not set up");
+    return;
+  }
+  try {
+    sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    syncEnabled = true;
+    if (syncCode) {
+      connectSync(syncCode, false);
+    } else {
+      setSyncStatus("off", "Set up sync");
+    }
+  } catch (e) {
+    console.warn("Supabase init failed", e);
+    setSyncStatus("unavailable", "Sync unavailable");
+  }
+}
+
+function setSyncStatus(mode, text) {
+  const dot = document.getElementById("syncDot");
+  const label = document.getElementById("syncStatusText");
+  if (!dot || !label) return;
+  dot.className = "sync-dot " + mode;
+  label.textContent = text;
+}
+
+function applyRemoteRow(row) {
+  if (!row || !row.payload) return;
+  if (row.payload === lastPushedPayload) return; // echo of our own write, or nothing new
+  try {
+    state = JSON.parse(row.payload);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    renderAll();
+  } catch (e) {
+    console.warn("Bad remote payload", e);
+  }
+}
+
+function connectSync(code, isNew) {
+  syncCode = code.trim().toUpperCase();
+  localStorage.setItem(SYNC_CODE_KEY, syncCode);
+  setSyncStatus("connecting", "Connecting…");
+
+  if (syncChannel) sb.removeChannel(syncChannel);
+
+  if (isNew) {
+    pushState(true);
+  } else {
+    sb
+      .from("coursework")
+      .select("*")
+      .eq("code", syncCode)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error) {
+          console.warn("Initial pull failed", error);
+          setSyncStatus("error", "Sync error");
+          return;
+        }
+        if (data) applyRemoteRow(data);
+        setSyncStatus("on", `Synced · ${syncCode}`);
+      });
+  }
+
+  syncChannel = sb
+    .channel(`coursework-${syncCode}`)
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "coursework", filter: `code=eq.${syncCode}` },
+      (payload) => applyRemoteRow(payload.new)
+    )
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") setSyncStatus("on", `Synced · ${syncCode}`);
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setSyncStatus("error", "Sync error");
+    });
+}
+
+function pushState(immediate) {
+  if (!syncEnabled || !syncCode || !sb) return;
+  clearTimeout(pushTimer);
+  const doPush = () => {
+    const payload = JSON.stringify(state);
+    lastPushedPayload = payload;
+    sb
+      .from("coursework")
+      .upsert({ code: syncCode, payload: payload, updated_at: new Date().toISOString() })
+      .then(({ error }) => {
+        if (error) console.warn("Push failed", error);
+      });
+  };
+  if (immediate) doPush();
+  else pushTimer = setTimeout(doPush, 700);
+}
+
+function disconnectSync() {
+  if (syncChannel) sb.removeChannel(syncChannel);
+  syncChannel = null;
+  syncCode = null;
+  localStorage.removeItem(SYNC_CODE_KEY);
+  setSyncStatus("off", "Set up sync");
+}
+
+function generateSyncCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+document.getElementById("syncStatusBtn").addEventListener("click", () => {
+  if (!syncEnabled) {
+    openModal(
+      "Sync isn't set up yet",
+      `<p class="empty-note" style="padding:0;">Cloud sync needs a one-time, free Supabase setup. See SYNC_SETUP.md in your downloaded files for the steps, then add your project's URL and key to supabase-config.js.</p>`,
+      () => closeModal(),
+      "Got it"
+    );
+    return;
+  }
+
+  if (syncCode) {
+    openModal(
+      "Sync settings",
+      `
+      <div class="field">
+        <label>Your sync code</label>
+        <input type="text" value="${syncCode}" readonly
+          style="font-family:var(--font-mono); font-weight:700; letter-spacing:0.12em; text-align:center; font-size:1.15rem;">
+      </div>
+      <p class="empty-note" style="padding:0;">Enter this exact code on your other device (tap "Set up sync" there, then Join an existing code) to link it to this data.</p>
+      <button type="button" class="btn-ghost danger" id="stopSyncBtn" style="width:100%; margin-top:0.3rem;">Stop syncing this device</button>
+      `,
+      () => closeModal(),
+      "Done"
+    );
+    document.getElementById("stopSyncBtn").addEventListener("click", () => {
+      disconnectSync();
+      closeModal();
+      showToast("Sync stopped on this device");
+    });
+  } else {
+    const suggested = generateSyncCode();
+    openModal(
+      "Set up sync",
+      `
+      <div class="field">
+        <label>New sync code for this data</label>
+        <input type="text" name="newCode" value="${suggested}"
+          style="font-family:var(--font-mono); font-weight:700; letter-spacing:0.12em; text-align:center; font-size:1.15rem; text-transform:uppercase;">
+      </div>
+      <button type="button" class="btn-primary" id="createSyncBtn" style="width:100%;">Use this code &amp; start syncing</button>
+      <div style="text-align:center; margin:0.5rem 0; color:var(--ink-soft); font-size:0.8rem;">— or, on a second device —</div>
+      <div class="field">
+        <label>Join a code from your other device</label>
+        <input type="text" name="joinCode" placeholder="e.g. 7K9QXZ" style="text-transform:uppercase;">
+      </div>
+      `,
+      (fd) => {
+        const join = fd.get("joinCode").trim();
+        if (join) {
+          connectSync(join, false);
+          closeModal();
+          showToast("Joined sync — pulling data…");
+        }
+      },
+      "Join code"
+    );
+    document.getElementById("createSyncBtn").addEventListener("click", () => {
+      const code = modalForm.querySelector('input[name="newCode"]').value.trim();
+      if (!code) return;
+      connectSync(code, true);
+      closeModal();
+      showToast("Sync started — enter this code on your other device");
+    });
+  }
+});

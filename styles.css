@@ -218,6 +218,41 @@ h3 { font-family: var(--font-display); font-weight: 600; }
 
 .btn-primary:hover { background: #1a2740; }
 
+.sync-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+}
+
+.sync-pill:hover { border-color: var(--navy-2); color: var(--ink); }
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c7c2b4;
+  flex-shrink: 0;
+}
+
+.sync-dot.on { background: var(--sage); box-shadow: 0 0 0 3px rgba(76, 122, 99, 0.18); }
+.sync-dot.connecting { background: var(--gold); animation: pulseDot 1s infinite; }
+.sync-dot.error { background: var(--brick); }
+.sync-dot.off, .sync-dot.unavailable { background: #c7c2b4; }
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
 .link-btn {
   font-family: var(--font-mono);
   font-size: 0.72rem;
